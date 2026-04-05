@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EV / ARR Multiples by Sector</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f7f8;
+      --surface2: #eeeef0;
+      --border: #d8d8de;
+      --text: #1a1a2e;
+      --text-dim: #6b6b80;
+      --accent: #6c5ce7;
+      --accent-light: #5a4bd1;
+      --green: #00a89d;
+      --red: #e04444;
+      --orange: #c89a00;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent-light), var(--green));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .control-group label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    select, input, button {
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    select, input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+    }
+
+    select { min-width: 220px; cursor: pointer; }
+    input { min-width: 160px; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+
+    button:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+    }
+
+    .stat-card .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      margin-bottom: 0.3rem;
+    }
+
+    .stat-card .value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent-light);
+    }
+
+    .stat-card .sub {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 0.2rem;
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead {
+      background: var(--surface2);
+    }
+
+    th {
+      padding: 0.8rem 1rem;
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    th:hover { color: var(--text); }
+    th.sorted { color: var(--accent-light); }
+
+    td {
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+
+    tr:hover td { background: rgba(108, 92, 231, 0.04); }
+
+    .ticker { font-weight: 600; color: var(--accent-light); }
+    .company-name { color: var(--text-dim); font-size: 0.82rem; }
+
+    .multiple-high { color: var(--red); }
+    .multiple-mid { color: var(--orange); }
+    .multiple-low { color: var(--green); }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+      color: var(--text-dim);
+      gap: 0.6rem;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-bottom: 1.5rem;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      border-radius: 2px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-dim);
+    }
+
+    .empty-state h3 { margin-bottom: 0.5rem; color: var(--text); }
+
+    .rate-limit-note {
+      background: rgba(253, 203, 110, 0.08);
+      border: 1px solid rgba(253, 203, 110, 0.2);
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      font-size: 0.8rem;
+      color: var(--orange);
+      margin-bottom: 1.5rem;
+    }
+
+    .error-msg {
+      background: rgba(255, 107, 107, 0.08);
+      border: 1px solid rgba(255, 107, 107, 0.2);
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      font-size: 0.8rem;
+      color: var(--red);
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .align-right { text-align: right; }
+
+    @media (max-width: 768px) {
+      .container { padding: 1rem; }
+      header h1 { font-size: 1.5rem; }
+      .controls { flex-direction: column; }
+      select, input { min-width: 100%; }
+      td, th { padding: 0.5rem 0.6rem; font-size: 0.78rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>EV / ARR Multiples</h1>
+      <p>Live enterprise value to revenue multiples by sector &mdash; powered by Finnhub</p>
+    </header>
+
+    <div class="rate-limit-note">
+      Finnhub free tier: 60 calls/min. Data is cached in your browser for 24h to conserve quota.
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="controls">
+      <div class="control-group">
+        <label>Sector</label>
+        <select id="sectorSelect">
+          <option value="">-- Select a sector --</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Add Ticker</label>
+        <input type="text" id="tickerInput" placeholder="e.g. SNOW" maxlength="10">
+      </div>
+      <button id="addTickerBtn" class="btn-secondary">+ Add</button>
+      <button id="fetchBtn">Fetch Multiples</button>
+      <button id="clearCacheBtn" class="btn-secondary">Clear Cache</button>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">Ready</span>
+      <span id="apiCount"></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+
+    <div class="stats-bar" id="statsBar" style="display:none;">
+      <div class="stat-card">
+        <div class="label">Median EV/Revenue</div>
+        <div class="value" id="statMedian">--</div>
+        <div class="sub">sector median</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Mean EV/Revenue</div>
+        <div class="value" id="statMean">--</div>
+        <div class="sub">sector average</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Companies</div>
+        <div class="value" id="statCount">--</div>
+        <div class="sub">with valid data</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Range</div>
+        <div class="value" id="statRange">--</div>
+        <div class="sub">min &ndash; max</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="dataTable">
+        <thead>
+          <tr>
+            <th data-col="ticker">Ticker</th>
+            <th data-col="name">Company</th>
+            <th data-col="marketCap" class="align-right">Market Cap</th>
+            <th data-col="ev" class="align-right">Enterprise Value</th>
+            <th data-col="revenue" class="align-right">Revenue (TTM)</th>
+            <th data-col="evRevenue" class="align-right">EV / Revenue</th>
+            <th data-col="sector">Sector</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <h3>Select a sector and click Fetch</h3>
+                <p>Or add individual tickers to compare</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const API_KEY = 'd791m39r01qp0fl6sha0d791m39r01qp0fl6shag';
+const BASE_URL = 'https://finnhub.io/api/v1';
+const CACHE_KEY = 'ev_arr_cache_fh';
+const CACHE_TTL = 24 * 60 * 60 * 1000; // 24h
+
+const SECTORS = {
+  // --- Technology ---
+  "Cloud / SaaS": ["CRM", "NOW", "SNOW", "DDOG", "NET", "ZS", "CRWD", "PANW", "TEAM", "MDB", "BILL", "HUBS", "VEEV", "TTD", "SHOP", "DOCN", "CFLT", "ESTC", "ZI", "PCOR", "BRZE", "GTLB", "MNDY", "TOST", "PATH"],
+  "Enterprise Software": ["MSFT", "ORCL", "SAP", "INTU", "ADBE", "WDAY", "ADSK", "CDNS", "SNPS", "ANSS", "PLTR", "TYL", "MANH", "FICO", "PAYC", "PCTY", "GWRE", "BSY", "AZPN", "APPN"],
+  "Cybersecurity": ["CRWD", "PANW", "ZS", "FTNT", "S", "OKTA", "QLYS", "TENB", "CYBR", "RPD", "VRNS", "SAIL", "RDWR", "KNBE", "SCWX"],
+  "Semiconductors": ["NVDA", "AMD", "AVGO", "QCOM", "TXN", "INTC", "MU", "MRVL", "LRCX", "KLAC", "AMAT", "ASML", "TSM", "ON", "SWKS", "MCHP", "ADI", "NXPI", "MPWR", "ARM"],
+  "Internet / Consumer Tech": ["GOOGL", "META", "AMZN", "AAPL", "NFLX", "UBER", "ABNB", "DASH", "PINS", "SNAP", "SPOT", "ROKU", "ETSY", "EBAY", "YELP", "ZG", "MTCH", "BMBL", "DUOL", "RDDT"],
+  "AI / Data Infrastructure": ["PLTR", "AI", "SNOW", "DDOG", "MDB", "ESTC", "CFLT", "SMCI", "DELL", "HPE", "NTAP", "PSTG", "TEM", "BBAI", "SOUN"],
+  "IT Services / Consulting": ["ACN", "IBM", "CTSH", "INFY", "WIT", "EPAM", "GLOB", "DXC", "LDOS", "SAIC"],
+
+  // --- Finance ---
+  "Fintech": ["V", "MA", "PYPL", "SQ", "AFRM", "COIN", "SOFI", "FIS", "GPN", "FOUR", "TOST", "ADYEN", "NU", "HOOD", "LPRO", "UPST", "RELY", "PAYO", "FLYW", "MQ"],
+  "Banks": ["JPM", "BAC", "WFC", "C", "USB", "PNC", "TFC", "SCHW", "GS", "MS", "BK", "STT", "FITB", "HBAN", "CFG", "KEY", "MTB", "RF", "ZION", "CMA"],
+  "Insurance": ["BRK.B", "PGR", "AIG", "MET", "PRU", "AFL", "TRV", "ALL", "HIG", "CB", "CINF", "L", "GL", "WRB", "RNR"],
+  "Asset Management / PE": ["BLK", "BX", "KKR", "APO", "ARES", "CG", "OWL", "BAM", "IVZ", "TROW", "BEN", "AMG", "HLNE", "VCTR", "AB"],
+  "REITs": ["PLD", "AMT", "EQIX", "CCI", "SPG", "O", "DLR", "WELL", "PSA", "AVB", "EQR", "VTR", "ARE", "MAA", "ESS"],
+
+  // --- Healthcare ---
+  "Pharma": ["LLY", "JNJ", "PFE", "ABBV", "MRK", "NVO", "AZN", "BMY", "AMGN", "GILD", "REGN", "VRTX", "ZTS", "TAK", "SNY"],
+  "Biotech": ["MRNA", "BIIB", "ALNY", "BMRN", "INCY", "SGEN", "RARE", "NBIX", "PCVX", "SRPT", "EXEL", "HALO", "IONS", "UTHR", "ARGX"],
+  "Med Devices / Diagnostics": ["TMO", "DHR", "ISRG", "ABT", "MDT", "SYK", "BSX", "EW", "BDX", "BAX", "HOLX", "ALGN", "TFX", "PODD", "DXCM"],
+  "Healthcare Services": ["UNH", "ELV", "CI", "HUM", "CNC", "MOH", "HCA", "THC", "UHS", "DVA", "AMED", "OSCR", "CLOV", "ACGL", "PGNY"],
+  "Health Tech": ["VEEV", "DOCS", "CERT", "HIMS", "GDRX", "NTRA", "SDGR", "TDOC", "AMWL", "PHR"],
+
+  // --- Energy ---
+  "Oil & Gas": ["XOM", "CVX", "COP", "EOG", "SLB", "PXD", "OXY", "MPC", "VLO", "PSX", "HES", "DVN", "FANG", "HAL", "BKR"],
+  "Clean Energy / Renewables": ["ENPH", "SEDG", "FSLR", "RUN", "NEE", "AES", "CSIQ", "JKS", "ARRY", "STEM", "NOVA", "SHLS", "MAXN", "ORA", "CWEN"],
+  "EV / Electric Vehicles": ["TSLA", "RIVN", "LCID", "NIO", "XPEV", "LI", "FSR", "PSNY", "QS", "CHPT", "BLNK", "EVGO", "PTRA", "LEA", "ALB"],
+  "Utilities": ["NEE", "DUK", "SO", "D", "AEP", "SRE", "EXC", "XEL", "ED", "WEC", "ES", "DTE", "PPL", "FE", "CMS"],
+
+  // --- Consumer ---
+  "E-Commerce / Retail": ["AMZN", "SHOP", "MELI", "SE", "BABA", "JD", "PDD", "CPNG", "W", "CHWY", "ETSY", "EBAY", "GLBE", "CART", "WISH"],
+  "Consumer Staples": ["PG", "KO", "PEP", "COST", "WMT", "MDLZ", "CL", "KMB", "GIS", "K", "HSY", "SJM", "MKC", "CHD", "CLX"],
+  "Consumer Discretionary": ["NKE", "SBUX", "MCD", "TGT", "HD", "LOW", "TJX", "ROST", "DG", "DLTR", "LULU", "DECK", "BIRD", "ONON", "CROX"],
+  "Food & Beverage": ["KO", "PEP", "MDLZ", "STZ", "BF.B", "SAM", "MNST", "CELH", "KDP", "TAP", "DEO", "PM", "MO", "COKE", "FIZZ"],
+  "Luxury & Apparel": ["NKE", "LULU", "TPR", "CPRI", "RL", "PVH", "HBI", "DECK", "ONON", "CROX", "VFC", "GOOS", "SHOO", "SKX", "UAA"],
+  "Travel & Leisure": ["ABNB", "BKNG", "EXPE", "MAR", "HLT", "H", "WH", "RCL", "CCL", "NCLH", "LUV", "DAL", "UAL", "AAL", "TRIP"],
+  "Restaurants": ["MCD", "SBUX", "CMG", "YUM", "DPZ", "WING", "CAVA", "QSR", "WEN", "TXRH", "DRI", "DINE", "SHAK", "EAT", "JACK"],
+
+  // --- Industrials ---
+  "Aerospace & Defense": ["LMT", "RTX", "BA", "NOC", "GD", "LHX", "TDG", "HWM", "HEI", "AXON", "RKLB", "LDOS", "KTOS", "BWXT", "SPR"],
+  "Industrial Conglomerates": ["GE", "HON", "MMM", "EMR", "ITW", "ROK", "PH", "CMI", "ETN", "IR", "DOV", "FTV", "NDSN", "ROP", "AME"],
+  "Transportation & Logistics": ["UNP", "UPS", "FDX", "CSX", "NSC", "JBHT", "XPO", "CHRW", "ODFL", "SAIA", "LSTR", "EXPD", "KNX", "SNDR", "MATX"],
+  "Construction & Engineering": ["CAT", "DE", "URI", "VMC", "MLM", "FAST", "JCI", "CARR", "OTIS", "SWK", "PWR", "EME", "MTZ", "FIX", "GVA"],
+
+  // --- Telecom & Media ---
+  "Telecom": ["T", "VZ", "TMUS", "CMCSA", "CHTR", "AMX", "TEF", "ORAN", "LUMN", "USM", "SHEN", "GSAT", "ASTS", "IRDM", "TSAT"],
+  "Media & Entertainment": ["DIS", "NFLX", "WBD", "PARA", "FOX", "CMCSA", "LYV", "IMAX", "SIRI", "SPOT", "ROKU", "FUBO", "CZR", "MGM", "DKNG"],
+  "Gaming / Interactive": ["RBLX", "U", "EA", "TTWO", "ATVI", "NTDOY", "SE", "DKNG", "PLTK", "SKLZ", "ZNGA", "MYPS", "SOHU", "DDI", "GRVY"],
+  "Advertising & MarTech": ["TTD", "GOOGL", "META", "APPS", "DV", "IAS", "MGNI", "PUBM", "CRTO", "ZD", "QNST", "STGW", "IPG", "OMC", "WPP"],
+
+  // --- Materials & Mining ---
+  "Materials & Chemicals": ["LIN", "APD", "SHW", "ECL", "DD", "DOW", "LYB", "PPG", "NEM", "FCX", "NUE", "STLD", "CF", "MOS", "ALB"],
+  "Mining & Metals": ["BHP", "RIO", "VALE", "FCX", "NEM", "GOLD", "NUE", "STLD", "CLF", "X", "AA", "SCCO", "TECK", "MP", "HBM"],
+
+  // --- Other ---
+  "Cannabis": ["TLRY", "CGC", "ACB", "CRON", "OGI", "SNDL", "HEXO", "VFF", "GRWG", "MAPS"],
+  "Space & Satellite": ["RKLB", "ASTS", "IRDM", "GSAT", "BKSY", "RDW", "MNTS", "ASTR", "SPIR", "LUNR"],
+  "Robotics & Automation": ["ISRG", "ROK", "TER", "BRKS", "IRBT", "MKFG", "OUST", "PRCT", "RBOT", "AVAV"],
+};
+
+let currentData = [];
+let customTickers = [];
+
+// Cache helpers
+function getCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return {};
+    const cache = JSON.parse(raw);
+    const now = Date.now();
+    for (const key of Object.keys(cache)) {
+      if (now - cache[key].ts > CACHE_TTL) delete cache[key];
+    }
+    return cache;
+  } catch { return {}; }
+}
+
+function setCache(ticker, data) {
+  const cache = getCache();
+  cache[ticker] = { ts: Date.now(), data };
+  localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+}
+
+function getCached(ticker) {
+  const cache = getCache();
+  return cache[ticker]?.data || null;
+}
+
+// Format helpers
+function fmtB(n) {
+  if (n == null || isNaN(n)) return '--';
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(0)}M`;
+  return `$${n.toLocaleString()}`;
+}
+
+function fmtX(n) {
+  if (n == null || isNaN(n)) return '--';
+  return n.toFixed(1) + 'x';
+}
+
+function multipleClass(n) {
+  if (n == null || isNaN(n)) return '';
+  if (n > 30) return 'multiple-high';
+  if (n > 10) return 'multiple-mid';
+  return 'multiple-low';
+}
+
+// Finnhub API
+async function fetchTickerData(ticker) {
+  const cached = getCached(ticker);
+  if (cached) return cached;
+
+  // Fetch profile and metrics in parallel
+  const [profileRes, metricsRes] = await Promise.all([
+    fetch(`${BASE_URL}/stock/profile2?symbol=${ticker}&token=${API_KEY}`),
+    fetch(`${BASE_URL}/stock/metric?symbol=${ticker}&metric=all&token=${API_KEY}`)
+  ]);
+
+  if (profileRes.status === 429 || metricsRes.status === 429) {
+    throw new Error('RATE_LIMIT');
+  }
+
+  const profile = await profileRes.json();
+  const metrics = await metricsRes.json();
+
+  if (!profile.ticker && !profile.name) {
+    return null;
+  }
+
+  const m = metrics.metric || {};
+
+  const marketCap = (profile.marketCapitalization || m.marketCapitalization || 0) * 1e6; // Finnhub returns in millions
+  const revenueTTM = (m.revenuePerShareTTM && profile.shareOutstanding)
+    ? m.revenuePerShareTTM * profile.shareOutstanding * 1e6
+    : null;
+
+  // EV calculation: Market Cap + Total Debt - Cash
+  const totalDebt = m.totalDebtToEquityQuarterly != null && m.bookValuePerShareQuarterly != null && profile.shareOutstanding
+    ? (m.totalDebtToEquityQuarterly / 100) * m.bookValuePerShareQuarterly * profile.shareOutstanding * 1e6
+    : null;
+  const cashPerShare = m.cashPerSharePerShareQuarterly || m.currentRatioQuarterly || 0;
+
+  // Use pre-calculated EV metrics if available, otherwise estimate
+  let ev = null;
+  let evRevenue = null;
+
+  // Finnhub provides these directly in metric
+  if (m.evToRevenueTTM) {
+    evRevenue = m.evToRevenueTTM;
+    if (revenueTTM) {
+      ev = evRevenue * revenueTTM;
+    }
+  } else if (m.evToEBITDATTM && m.ebitdPerShareTTM && profile.shareOutstanding) {
+    const ebitda = m.ebitdPerShareTTM * profile.shareOutstanding * 1e6;
+    ev = m.evToEBITDATTM * ebitda;
+    if (revenueTTM && revenueTTM > 0) {
+      evRevenue = ev / revenueTTM;
+    }
+  }
+
+  // Fallback: use market cap as rough EV proxy
+  if (!ev && marketCap) {
+    ev = marketCap;
+    if (revenueTTM && revenueTTM > 0) {
+      evRevenue = ev / revenueTTM;
+    }
+  }
+
+  const result = {
+    ticker: profile.ticker || ticker,
+    name: profile.name || ticker,
+    sector: profile.finnhubIndustry || 'N/A',
+    marketCap,
+    ev,
+    revenueTTM,
+    evRevenue,
+  };
+
+  setCache(ticker, result);
+  return result;
+}
+
+async function fetchAllTickers(tickers, onProgress) {
+  const results = [];
+  let completed = 0;
+  let rateLimited = false;
+
+  // Process in batches of 5 to stay within 60 calls/min (each ticker = 2 calls)
+  const batchSize = 5;
+  for (let i = 0; i < tickers.length; i += batchSize) {
+    if (rateLimited) {
+      for (let j = i; j < tickers.length; j++) {
+        onProgress(++completed, tickers.length, tickers[j], true);
+      }
+      break;
+    }
+
+    const batch = tickers.slice(i, i + batchSize);
+    const batchPromises = batch.map(async (ticker) => {
+      try {
+        onProgress(completed, tickers.length, ticker, false);
+        const data = await fetchTickerData(ticker);
+        if (data) results.push(data);
+      } catch (e) {
+        if (e.message === 'RATE_LIMIT') {
+          rateLimited = true;
+          showError('Rate limit hit. Showing results so far. Try again in a minute.');
+        }
+      }
+      completed++;
+      onProgress(completed, tickers.length, ticker, rateLimited);
+    });
+
+    await Promise.all(batchPromises);
+
+    // Small delay between batches to respect rate limits
+    if (i + batchSize < tickers.length && !rateLimited) {
+      await new Promise(r => setTimeout(r, 1200));
+    }
+  }
+
+  return results;
+}
+
+// Stats
+function median(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+function mean(arr) {
+  if (!arr.length) return null;
+  return arr.reduce((a, b) => a + b, 0) / arr.length;
+}
+
+// UI
+const sectorSelect = document.getElementById('sectorSelect');
+const tickerInput = document.getElementById('tickerInput');
+const addTickerBtn = document.getElementById('addTickerBtn');
+const fetchBtn = document.getElementById('fetchBtn');
+const clearCacheBtn = document.getElementById('clearCacheBtn');
+const tableBody = document.getElementById('tableBody');
+const statusText = document.getElementById('statusText');
+const apiCount = document.getElementById('apiCount');
+const progressFill = document.getElementById('progressFill');
+const statsBar = document.getElementById('statsBar');
+const errorMsg = document.getElementById('errorMsg');
+
+// Populate sector dropdown
+for (const sector of Object.keys(SECTORS)) {
+  const opt = document.createElement('option');
+  opt.value = sector;
+  opt.textContent = `${sector} (${SECTORS[sector].length})`;
+  sectorSelect.appendChild(opt);
+}
+
+function showError(msg) {
+  errorMsg.textContent = msg;
+  errorMsg.style.display = 'block';
+  setTimeout(() => { errorMsg.style.display = 'none'; }, 8000);
+}
+
+function renderTable(data) {
+  currentData = data;
+
+  if (!data.length) {
+    tableBody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><h3>No data available</h3><p>Try different tickers or check back later</p></div></td></tr>`;
+    statsBar.style.display = 'none';
+    return;
+  }
+
+  const multiples = data.filter(d => d.evRevenue != null && !isNaN(d.evRevenue)).map(d => d.evRevenue);
+
+  if (multiples.length) {
+    statsBar.style.display = 'grid';
+    document.getElementById('statMedian').textContent = fmtX(median(multiples));
+    document.getElementById('statMean').textContent = fmtX(mean(multiples));
+    document.getElementById('statCount').textContent = multiples.length;
+    const min = Math.min(...multiples);
+    const max = Math.max(...multiples);
+    document.getElementById('statRange').textContent = `${fmtX(min)} – ${fmtX(max)}`;
+  }
+
+  tableBody.innerHTML = data.map(d => `
+    <tr>
+      <td class="ticker">${d.ticker}</td>
+      <td class="company-name">${d.name}</td>
+      <td class="align-right">${fmtB(d.marketCap)}</td>
+      <td class="align-right">${fmtB(d.ev)}</td>
+      <td class="align-right">${fmtB(d.revenueTTM)}</td>
+      <td class="align-right ${multipleClass(d.evRevenue)}">${fmtX(d.evRevenue)}</td>
+      <td>${d.sector}</td>
+    </tr>
+  `).join('');
+}
+
+// Sorting
+let sortCol = 'evRevenue';
+let sortAsc = false;
+
+document.querySelectorAll('th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    if (sortCol === col) {
+      sortAsc = !sortAsc;
+    } else {
+      sortCol = col;
+      sortAsc = col === 'ticker' || col === 'name' || col === 'sector';
+    }
+    document.querySelectorAll('th').forEach(t => t.classList.remove('sorted'));
+    th.classList.add('sorted');
+
+    currentData.sort((a, b) => {
+      let va = a[col], vb = b[col];
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (typeof va === 'string') {
+        return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+      }
+      return sortAsc ? va - vb : vb - va;
+    });
+    renderTable(currentData);
+  });
+});
+
+// Event handlers
+addTickerBtn.addEventListener('click', () => {
+  const t = tickerInput.value.trim().toUpperCase();
+  if (t && !customTickers.includes(t)) {
+    customTickers.push(t);
+    tickerInput.value = '';
+    statusText.textContent = `Custom tickers: ${customTickers.join(', ')}`;
+  }
+});
+
+tickerInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') addTickerBtn.click();
+});
+
+clearCacheBtn.addEventListener('click', () => {
+  localStorage.removeItem(CACHE_KEY);
+  statusText.textContent = 'Cache cleared';
+});
+
+fetchBtn.addEventListener('click', async () => {
+  const sector = sectorSelect.value;
+  let tickers = [];
+
+  if (sector) {
+    tickers = [...SECTORS[sector]];
+  }
+
+  tickers.push(...customTickers.filter(t => !tickers.includes(t)));
+
+  if (!tickers.length) {
+    showError('Select a sector or add tickers first.');
+    return;
+  }
+
+  fetchBtn.disabled = true;
+  errorMsg.style.display = 'none';
+  tableBody.innerHTML = `<tr><td colspan="7"><div class="loading"><div class="spinner"></div>Fetching data...</div></td></tr>`;
+  statsBar.style.display = 'none';
+
+  const results = await fetchAllTickers(tickers, (done, total, current, limited) => {
+    const pct = Math.round((done / total) * 100);
+    progressFill.style.width = pct + '%';
+    statusText.textContent = limited
+      ? `Rate limited — loaded ${done}/${total}`
+      : `Fetching ${current}... (${done}/${total})`;
+  });
+
+  progressFill.style.width = '100%';
+  statusText.textContent = `Loaded ${results.length} companies`;
+  fetchBtn.disabled = false;
+
+  // Sort by EV/Revenue descending by default
+  results.sort((a, b) => (b.evRevenue || 0) - (a.evRevenue || 0));
+  renderTable(results);
+});
+
+// Show cached count
+const cache = getCache();
+const cachedCount = Object.keys(cache).length;
+if (cachedCount) {
+  apiCount.textContent = `${cachedCount} tickers cached`;
+}
+</script>
+</body>
+</html>
